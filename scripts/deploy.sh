@@ -9,8 +9,15 @@ for NS in Microsoft.Web Microsoft.EventGrid Microsoft.Storage Microsoft.Insights
   az provider register --namespace "$NS" --wait
 done
 az group create --name "$RG" --location "$LOCATION" --output none
-az deployment group create --resource-group "$RG" --name filecheck \
-  --template-file infra/main.bicep --output none
+# Event Grid checks at once that it may write to the queue, but its new role needs a few minutes to take effect.
+LOG=$(mktemp)
+for i in 1 2 3 4 5 6; do
+  if az deployment group create --resource-group "$RG" --name filecheck \
+    --template-file infra/main.bicep --output none 2>"$LOG"; then break; fi
+  if [ "$i" = 6 ] || ! grep "Managed Identity Authorization Error" "$LOG" >/dev/null; then cat "$LOG"; exit 1; fi
+  echo "  Event Grid's new role is not active yet, trying again in a minute ($i/5)"; sleep 60
+done
+rm -f "$LOG"
 APP=$(out appName); LAKE=$(out lakeName); HOST=$(out hostName); QUEUE=$(out queueName)
 
 echo "Publishing the function code..."
