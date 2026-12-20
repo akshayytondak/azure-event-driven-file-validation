@@ -71,6 +71,7 @@ if [ "$COPIES" != 2 ]; then echo "     expected 2 versions, found $COPIES: WRONG
 
 # Stop the function. The event must wait in the queue, not get lost.
 az functionapp stop -g "$RG" -n "$APP" --output none
+sleep 60 # "stopped" comes back at once, but a running instance kept working for another 30 seconds
 upload samples/good.csv "${F}_waiting.csv" blob
 sleep 60
 WAITING=$(peek "$QUEUE" | while read -r M; do base64 -d <<<"$M"; echo; done | grep -cF "${F}_waiting.csv" || true)
