@@ -171,7 +171,8 @@ resource topic 'Microsoft.EventGrid/systemTopics@2022-06-15' = {
   properties: { source: lake.id, topicType: 'Microsoft.Storage.StorageAccounts' }
 }
 
-// On the whole account, not on the queue: with the role on the queue only, Event Grid refused the subscription.
+// Both roles are on the whole account. With the roles on just the queue and the container,
+// Event Grid refused the subscription ("Managed Identity Authorization Error").
 resource topicQueueRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   scope: host
   name: guid(host.id, topic.id, queueSender)
@@ -179,8 +180,8 @@ resource topicQueueRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 }
 
 resource topicDeadLetterRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  scope: deadLetter
-  name: guid(deadLetter.id, topic.id, blobContributor)
+  scope: host
+  name: guid(host.id, topic.id, blobContributor)
   properties: { roleDefinitionId: blobContributor, principalId: topic.identity.principalId, principalType: 'ServicePrincipal' }
 }
 
