@@ -10,7 +10,7 @@ for NS in Microsoft.Web Microsoft.EventGrid Microsoft.Storage Microsoft.Insights
   az provider register --namespace "$NS" --wait
 done
 az group create --name "$RG" --location "$LOCATION" --output none
-# Event Grid checks at once that it may write to the queue, but its new role needs a few minutes to take effect.
+# Event Grid checks at once that it may write to the queue. If its new role is not active yet, try again.
 LOG=$(mktemp)
 for i in 1 2 3 4 5 6; do
   if az deployment group create --resource-group "$RG" --name filecheck \

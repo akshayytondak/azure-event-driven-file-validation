@@ -16,6 +16,7 @@ upload() { # local file, path in landing, blob|dfs: the two APIs send different 
     az storage blob upload --account-name "$LAKE" --container-name landing --file "$1" --name "$2" --overwrite --auth-mode login --no-progress --only-show-errors --output none
   fi
 }
+peek() { az storage message peek --account-name "$HOST" --queue-name "$1" --num-messages 32 --auth-mode login --only-show-errors --query '[].content' -o tsv; }
 wait_reports() { # path without extension, how many reports to wait for
   for _ in $(seq 1 40); do
     REPORTS=$(list reports | grep -F "$1__" || true)
@@ -72,25 +73,30 @@ if [ "$COPIES" != 2 ]; then echo "     expected 2 versions, found $COPIES: WRONG
 az functionapp stop -g "$RG" -n "$APP" --output none
 upload samples/good.csv "${F}_waiting.csv" blob
 sleep 60
-WAITING=$(az storage message peek --account-name "$HOST" --queue-name "$QUEUE" --num-messages 32 --auth-mode login --query '[].content' -o tsv \
-  | while read -r M; do base64 -d <<<"$M"; echo; done | grep -cF "${F}_waiting.csv" || true)
+WAITING=$(peek "$QUEUE" | while read -r M; do base64 -d <<<"$M"; echo; done | grep -cF "${F}_waiting.csv" || true)
 if [ "$WAITING" = 1 ] && list landing | grep -xF "${F}_waiting.csv" >/dev/null; then R=OK; else R=WRONG; BAD=1; fi
 printf '%-34s %-11s %-11s %4s  %s\n' "7a function stopped" "1 in queue" "$WAITING in queue" - "$R"
 az functionapp start -g "$RG" -n "$APP" --output none
 check "7b function started again" samples/good.csv "${F}_waiting.csv" validated ""
 
-# A message the function cannot read. After 5 tries it must land in the poison queue.
+# Event Grid can deliver an event twice. Send one again for a file that was already moved, then a message
+# the function cannot read. The first must do nothing, the second must end in the poison queue after 5 tries.
+AGAIN=$(printf '{"subject":"/blobServices/default/containers/landing/blobs/%s"}' "${F}_good.csv" | base64 -w0)
 BROKEN=$(printf '{"broken":"%s"}' "$STAMP" | base64 -w0)
-az storage message put --account-name "$HOST" --queue-name "$QUEUE" --content "$BROKEN" --auth-mode login --output none
-GOT=none; R=WRONG
+for M in "$AGAIN" "$BROKEN"; do
+  az storage message put --account-name "$HOST" --queue-name "$QUEUE" --content "$M" --auth-mode login --only-show-errors --output none
+done
+POISON=''
 for _ in $(seq 1 40); do
-  if az storage message peek --account-name "$HOST" --queue-name "$QUEUE-poison" --num-messages 32 --auth-mode login --query '[].content' -o tsv 2>/dev/null | grep -F "$BROKEN" >/dev/null; then
-    GOT=poison; R=OK; break
-  fi
+  POISON=$(peek "$QUEUE-poison" 2>/dev/null || true)
+  grep -F "$BROKEN" <<<"$POISON" >/dev/null && break
   sleep 8
 done
-[ $R = OK ] || BAD=1
-printf '%-34s %-11s %-11s %4s  %s\n' "8 unreadable message" poison "$GOT" - "$R"
+if [ "$(list validated | grep -cF "${F}_good__" || true)" = 2 ] && ! grep -F "$AGAIN" <<<"$POISON$(peek "$QUEUE")" >/dev/null; then
+  GOT=ignored; R=OK; else GOT=handled; R=WRONG; BAD=1; fi
+printf '%-34s %-11s %-11s %4s  %s\n' "8 same event delivered again" ignored "$GOT" - "$R"
+if grep -F "$BROKEN" <<<"$POISON" >/dev/null; then GOT=poison; R=OK; else GOT=none; R=WRONG; BAD=1; fi
+printf '%-34s %-11s %-11s %4s  %s\n' "9 unreadable message" poison "$GOT" - "$R"
 
 echo; echo "Report for case 2:"
 jq -c 'del(.errors), .errors[]' "$TMP/example.json"
