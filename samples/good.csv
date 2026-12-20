@@ -1,0 +1,6 @@
+order_id,order_date,store,status,quantity,unit_price,note
+1001,2026-03-01,Harbour,new,2,19.90,
+1002,2026-03-01,Market Street,shipped,1,250.00,"gift, wrapped"
+1003,2026-03-02,Harbour,cancelled,4,5.25,
+1004,2026-03-02,Station,new,1,0,free sample
+1005,2026-03-03,Station,shipped,10,3.10,

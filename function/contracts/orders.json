@@ -1,0 +1,12 @@
+{
+  "key": "order_id",
+  "columns": [
+    { "name": "order_id",   "type": "integer", "required": true, "min": 1 },
+    { "name": "order_date", "type": "date",    "required": true },
+    { "name": "store",      "type": "string",  "required": true },
+    { "name": "status",     "type": "string",  "required": true, "allowed": ["new", "shipped", "cancelled"] },
+    { "name": "quantity",   "type": "integer", "required": true, "min": 1 },
+    { "name": "unit_price", "type": "decimal", "required": true, "min": 0 },
+    { "name": "note",       "type": "string",  "required": false }
+  ]
+}

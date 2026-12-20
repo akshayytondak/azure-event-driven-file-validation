@@ -1,0 +1,9 @@
+order_id,order_date,store,status,quantity,unit_price,note
+2001,2026-03-01,Harbour,new,2,19.90,
+2002,2026-02-30,Harbour,new,1,5.00,30 February
+2003,2026-03-01,Station,lost,1,5.00,unknown status
+2004,2026-03-01,Station,new,two,5.00,text in a number
+2005,2026-03-01,Station,new,0,5.00,zero items
+2001,2026-03-02,Market Street,new,1,5.00,same order number
+2006,2026-03-02,,new,1,5.00,no store
+2007,2026-03-02,Harbour,new,1

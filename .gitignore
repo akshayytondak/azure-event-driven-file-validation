@@ -1,0 +1,7 @@
+.azure/
+*.env
+.env*
+__pycache__/
+infra/*.json
+local.settings.json
+*.zip
