@@ -3,6 +3,7 @@
 # shellcheck source=scripts/common.sh
 source "$(dirname "$0")/common.sh"
 LOCATION="${LOCATION:-eastus}"
+PREFIX="${PREFIX:-filecheck}" # 3 to 10 letters or digits, used in resource names
 
 echo "Resource group: $RG ($LOCATION)"
 for NS in Microsoft.Web Microsoft.EventGrid Microsoft.Storage Microsoft.Insights Microsoft.OperationalInsights; do
@@ -13,7 +14,7 @@ az group create --name "$RG" --location "$LOCATION" --output none
 LOG=$(mktemp)
 for i in 1 2 3 4 5 6; do
   if az deployment group create --resource-group "$RG" --name filecheck \
-    --template-file infra/main.bicep --output none 2>"$LOG"; then break; fi
+    --template-file infra/main.bicep --parameters prefix="$PREFIX" --output none 2>"$LOG"; then break; fi
   if [ "$i" = 6 ] || ! grep "Managed Identity Authorization Error" "$LOG" >/dev/null; then cat "$LOG"; exit 1; fi
   echo "  Event Grid's new role is not active yet, trying again in a minute ($i/5)"; sleep 60
 done

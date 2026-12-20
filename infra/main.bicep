@@ -171,9 +171,10 @@ resource topic 'Microsoft.EventGrid/systemTopics@2022-06-15' = {
   properties: { source: lake.id, topicType: 'Microsoft.Storage.StorageAccounts' }
 }
 
+// On the whole account, not on the queue: with the role on the queue only, Event Grid refused the subscription.
 resource topicQueueRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  scope: queue
-  name: guid(queue.id, topic.id, queueSender)
+  scope: host
+  name: guid(host.id, topic.id, queueSender)
   properties: { roleDefinitionId: queueSender, principalId: topic.identity.principalId, principalType: 'ServicePrincipal' }
 }
 
